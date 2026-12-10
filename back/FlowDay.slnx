@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FlowDay.Agenda.Api/FlowDay.Agenda.Api.csproj" />
+    <Project Path="src/FlowDay.Agent/FlowDay.Agent.csproj" />
+    <Project Path="src/FlowDay.Mcp/FlowDay.Mcp.csproj" />
+  </Folder>
+</Solution>

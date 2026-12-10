@@ -1,0 +1,62 @@
+name: flowday
+
+services:
+  front:
+    image: flowday-front
+    build:
+      context: ./front
+    ports:
+      - "127.0.0.1:${FRONT_PORT}:80"
+    restart: unless-stopped
+
+  back:
+    image: flowday-back
+    build:
+      context: ./back
+    environment:
+      ConnectionStrings__Agenda: ${AGENDA_CONNECTION_STRING}
+    ports:
+      - "127.0.0.1:${AGENDA_API_PORT}:8080"
+      - "127.0.0.1:${MCP_PORT}:8081"
+      - "127.0.0.1:${AGENT_PORT}:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  waha:
+    image: devlikeapro/waha:latest-2026.11.1
+    restart: always
+    ports:
+      - "127.0.0.1:${WAHA_PORT}:3000"
+    volumes:
+      - waha-sessions:/app/.sessions
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY}
+      WAHA_API_KEY_PLAIN: ${WAHA_API_KEY_PLAIN}
+      WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME}
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD}
+      WHATSAPP_SWAGGER_USERNAME: ${WHATSAPP_SWAGGER_USERNAME}
+      WHATSAPP_SWAGGER_PASSWORD: ${WHATSAPP_SWAGGER_PASSWORD}
+      WHATSAPP_START_SESSION: ${WHATSAPP_START_SESSION}
+
+  postgres:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+    volumes:
+      - agenda-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  agenda-data:
+  waha-sessions:
