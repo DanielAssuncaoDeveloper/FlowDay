@@ -170,7 +170,9 @@ export default function TelaSemana() {
 
   const resumo = carregando
     ? 'Carregando a semana…'
-    : agendamentos.length === 0
+    : erro
+      ? 'Agenda indisponível no momento'
+      : agendamentos.length === 0
       ? 'Nenhum horário ocupado'
       : `${agendamentos.length} ${agendamentos.length === 1 ? 'agendamento' : 'agendamentos'} · ${rotuloDuracao(ocupado)} ocupadas`
 
