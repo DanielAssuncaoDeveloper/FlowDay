@@ -11,6 +11,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddDbContext<AppointmentDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<IAppointmentRepository, AppointmentRepository>();
+builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 builder.Services.AddScoped<AppointmentService>();
 
 var app = builder.Build();

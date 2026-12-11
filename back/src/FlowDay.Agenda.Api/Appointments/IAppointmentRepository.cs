@@ -3,7 +3,7 @@ namespace FlowDay.Agenda.Api.Appointments;
 public interface IAppointmentRepository
 {
     /// <summary>
-    /// Lista os agendamentos persistidos para o período informado.
+    /// Lista os agendamentos que cruzam o intervalo, ordenados pelo início.
     /// </summary>
     Task<IReadOnlyList<Appointment>> ListAsync(
         DateTimeOffset start,

@@ -5,7 +5,7 @@ namespace FlowDay.Agenda.Api.Appointments;
 public sealed class AppointmentRepository(AppointmentDbContext db) : IAppointmentRepository
 {
     /// <summary>
-    /// Busca no Postgres os agendamentos que cruzam o período.
+    /// Busca no Postgres os agendamentos que cruzam o intervalo, ordenados pelo início.
     /// </summary>
     public async Task<IReadOnlyList<Appointment>> ListAsync(
         DateTimeOffset start,
@@ -15,6 +15,7 @@ public sealed class AppointmentRepository(AppointmentDbContext db) : IAppointmen
         return await db.Appointments
             .AsNoTracking()
             .Where(Overlap.CrossesPeriod(start, end))
+            .OrderBy(appointment => appointment.Start)
             .ToListAsync(cancellationToken);
     }
 

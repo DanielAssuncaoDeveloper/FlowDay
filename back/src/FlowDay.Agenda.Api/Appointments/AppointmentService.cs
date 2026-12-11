@@ -25,10 +25,10 @@ public sealed record CreateAppointmentResult(CreateAppointmentStatus Status, App
     public static CreateAppointmentResult Conflict() => new(CreateAppointmentStatus.Conflict, null);
 }
 
-public sealed class AppointmentService(IAppointmentRepository repository)
+public sealed class AppointmentService(IAppointmentRepository repository, IUnitOfWork unitOfWork)
 {
     /// <summary>
-    /// Cria o agendamento. Sem fim, a duração é de uma hora. Recusa fim menor ou igual ao início e horário sobreposto.
+    /// Cria o agendamento na mesma transação da consulta de conflito. Sem fim, a duração é de uma hora.
     /// </summary>
     public async Task<CreateAppointmentResult> CreateAsync(
         DateTimeOffset start,
@@ -41,45 +41,36 @@ public sealed class AppointmentService(IAppointmentRepository repository)
             return CreateAppointmentResult.InvalidEnd();
         }
 
-        var crossings = await CrossingsAsync(start, effectiveEnd, cancellationToken);
-        if (crossings.Count > 0)
+        CreateAppointmentResult? result = null;
+        await unitOfWork.ExecuteAsync(async transactionCancellation =>
         {
-            return CreateAppointmentResult.Conflict();
-        }
+            var existing = await repository.ListAsync(start, effectiveEnd, transactionCancellation);
+            if (existing.Count > 0)
+            {
+                result = CreateAppointmentResult.Conflict();
+                return;
+            }
 
-        var appointment = new Appointment
-        {
-            Id = Guid.CreateVersion7(),
-            Start = start,
-            End = effectiveEnd
-        };
+            var appointment = new Appointment
+            {
+                Id = Guid.CreateVersion7(),
+                Start = start,
+                End = effectiveEnd
+            };
 
-        await repository.AddAsync(appointment, cancellationToken);
-        return CreateAppointmentResult.Created(appointment);
+            await repository.AddAsync(appointment, transactionCancellation);
+            result = CreateAppointmentResult.Created(appointment);
+        }, cancellationToken);
+
+        return result ?? throw new InvalidOperationException("Create did not produce a result.");
     }
 
     /// <summary>
-    /// Devolve os agendamentos que cruzam o período, ordenados pelo início.
+    /// Devolve os agendamentos do intervalo. Quem filtra é o repositório.
     /// </summary>
-    public async Task<IReadOnlyList<Appointment>> ListAsync(
+    public Task<IReadOnlyList<Appointment>> ListAsync(
         DateTimeOffset start,
         DateTimeOffset end,
         CancellationToken cancellationToken)
-    {
-        var crossings = await CrossingsAsync(start, end, cancellationToken);
-        return crossings.OrderBy(appointment => appointment.Start).ToArray();
-    }
-
-    /// <summary>
-    /// Filtra os agendamentos persistidos que cruzam o período.
-    /// </summary>
-    private async Task<IReadOnlyList<Appointment>> CrossingsAsync(
-        DateTimeOffset start,
-        DateTimeOffset end,
-        CancellationToken cancellationToken)
-    {
-        var appointments = await repository.ListAsync(start, end, cancellationToken);
-        var crosses = Overlap.CrossesPeriod(start, end).Compile();
-        return appointments.Where(crosses).ToArray();
-    }
+        => repository.ListAsync(start, end, cancellationToken);
 }

@@ -11,11 +11,11 @@ public sealed class AppointmentServiceTests
     private readonly AppointmentService _service;
 
     /// <summary>
-    /// Prepara o serviço com o repositório em memória.
+    /// Prepara o serviço com o repositório e a unidade de trabalho em memória.
     /// </summary>
     public AppointmentServiceTests()
     {
-        _service = new AppointmentService(_repository);
+        _service = new AppointmentService(_repository, new FakeUnitOfWork());
     }
 
     /// <summary>

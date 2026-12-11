@@ -14,15 +14,20 @@ public sealed class FakeAppointmentRepository : IAppointmentRepository
     public void Store(Appointment appointment) => _appointments.Add(appointment);
 
     /// <summary>
-    /// Devolve tudo o que foi guardado. O serviço aplica o filtro de cruzamento.
+    /// Devolve os agendamentos guardados que cruzam o intervalo, ordenados pelo início.
     /// </summary>
     public Task<IReadOnlyList<Appointment>> ListAsync(
         DateTimeOffset start,
         DateTimeOffset end,
         CancellationToken cancellationToken)
     {
-        _ = (start, end, cancellationToken);
-        return Task.FromResult<IReadOnlyList<Appointment>>(_appointments.ToArray());
+        _ = cancellationToken;
+        var crosses = Overlap.CrossesPeriod(start, end).Compile();
+        IReadOnlyList<Appointment> appointments = _appointments
+            .Where(crosses)
+            .OrderBy(appointment => appointment.Start)
+            .ToArray();
+        return Task.FromResult(appointments);
     }
 
     /// <summary>
