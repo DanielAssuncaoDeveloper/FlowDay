@@ -3,20 +3,23 @@ import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 
-const pastaFront = fileURLToPath(new URL('.', import.meta.url))
+const frontDir = fileURLToPath(new URL('.', import.meta.url))
 
+/**
+ * Configura o Vite e encaminha /appointments para a API de agenda no modo dev.
+ */
 export default defineConfig(({ mode }) => {
-  const daPasta = loadEnv(mode, pastaFront, '')
-  const daRaiz = loadEnv(mode, resolve(pastaFront, '..'), '')
-  const porta = process.env.AGENDA_API_PORT || daPasta.AGENDA_API_PORT || daRaiz.AGENDA_API_PORT || '5080'
-  const origem = process.env.AGENDA_API_ORIGIN || daPasta.AGENDA_API_ORIGIN || `http://127.0.0.1:${porta}`
+  const frontEnv = loadEnv(mode, frontDir, '')
+  const rootEnv = loadEnv(mode, resolve(frontDir, '..'), '')
+  const port = process.env.AGENDA_API_PORT || frontEnv.AGENDA_API_PORT || rootEnv.AGENDA_API_PORT || '5080'
+  const origin = process.env.AGENDA_API_ORIGIN || frontEnv.AGENDA_API_ORIGIN || `http://127.0.0.1:${port}`
 
   return {
     plugins: [react()],
     server: {
       proxy: {
         '/appointments': {
-          target: origem,
+          target: origin,
           changeOrigin: true,
         },
       },

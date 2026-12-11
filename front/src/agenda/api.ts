@@ -1,205 +1,233 @@
-import { fimUmaHoraDepois, sobrepoe } from './tempo.ts'
+import { oneHourLater, overlaps } from './time.ts'
 
 // GET /appointments?start=&end= usa o intervalo [start, end) em ISO-8601, offset −03:00.
 // POST /appointments envia { start, end }. Sem end, a API assume 1 hora.
 // Um 409 é conflito e o corpo traz { error }.
 
-export type Agendamento = {
+export type Appointment = {
   id: string
-  inicio: string
-  fim: string
+  start: string
+  end: string
 }
 
-export type Intervalo = {
-  inicio: string
-  fim: string
+export type TimeRange = {
+  start: string
+  end: string
 }
 
-export type CorpoAgendamento = {
+export type CreateAppointmentBody = {
   start: string
   end?: string
 }
 
-export type ResultadoCriacao =
-  | { ok: true; agendamento: Agendamento }
-  | { ok: false; conflito: true; conflitos: Intervalo[]; mensagem: string }
-  | { ok: false; conflito: false; mensagem: string }
+export type CreateAppointmentResult =
+  | { ok: true; appointment: Appointment }
+  | { ok: false; conflict: true; conflicts: TimeRange[]; message: string }
+  | { ok: false; conflict: false; message: string }
 
-export function corpoDoPost(inicio: string, fim: string | null): CorpoAgendamento {
-  if (fim) return { start: inicio, end: fim }
-  return { start: inicio }
+const LOAD_ERROR = 'Não foi possível carregar os agendamentos desta semana.'
+const CREATE_ERROR = 'Não foi possível criar o agendamento.'
+const CONFLICT_ERROR = 'Esse horário conflita com um agendamento existente.'
+
+/**
+ * Monta o corpo do POST. Sem fim, envia só o início e a API assume 1 hora.
+ */
+export function createBody(start: string, end: string | null): CreateAppointmentBody {
+  if (end) return { start, end }
+  return { start }
 }
 
-export async function listarAgendamentos(
-  inicio: string,
-  fim: string,
-  sinal: AbortSignal,
-): Promise<Agendamento[]> {
-  const url = `/appointments?start=${encodeURIComponent(inicio)}&end=${encodeURIComponent(fim)}`
-  const resposta = await fetch(url, {
+/**
+ * Busca os agendamentos que cruzam o intervalo e descarta os que ficam fora dele.
+ */
+export async function listAppointments(
+  start: string,
+  end: string,
+  signal: AbortSignal,
+): Promise<Appointment[]> {
+  const url = `/appointments?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`
+  const response = await fetch(url, {
     method: 'GET',
     headers: { Accept: 'application/json' },
-    signal: sinal,
+    signal,
   })
-  if (!resposta.ok) {
-    throw new Error('Não foi possível carregar os agendamentos desta semana.')
-  }
-  let corpo: unknown
+  if (!response.ok) throw new Error(LOAD_ERROR)
+
+  let body: unknown
   try {
-    corpo = await resposta.json()
+    body = await response.json()
   } catch {
-    throw new Error('Não foi possível carregar os agendamentos desta semana.')
+    throw new Error(LOAD_ERROR)
   }
-  const brutos = extrairLista(corpo)
-  if (!brutos) throw new Error('Não foi possível carregar os agendamentos desta semana.')
-  const lista = brutos.flatMap((item, indice) => {
-    const agendamento = normalizarAgendamento(item, indice)
-    return agendamento ? [agendamento] : []
+  const raw = extractList(body)
+  if (!raw) throw new Error(LOAD_ERROR)
+  const list = raw.flatMap((item, index) => {
+    const appointment = normalizeAppointment(item, index)
+    return appointment ? [appointment] : []
   })
-  if (brutos.length > 0 && lista.length === 0) {
-    throw new Error('Não foi possível carregar os agendamentos desta semana.')
-  }
-  return lista.filter((item) => sobrepoe(item.inicio, item.fim, inicio, fim))
+  if (raw.length > 0 && list.length === 0) throw new Error(LOAD_ERROR)
+  return list.filter((item) => overlaps(item.start, item.end, start, end))
 }
 
-export async function criarAgendamento(
-  inicio: string,
-  fim: string | null,
-): Promise<ResultadoCriacao> {
-  const resposta = await fetch('/appointments', {
+/**
+ * Cria o agendamento. Devolve o registro criado, o conflito do 409 ou a mensagem de erro.
+ */
+export async function createAppointment(
+  start: string,
+  end: string | null,
+): Promise<CreateAppointmentResult> {
+  const response = await fetch('/appointments', {
     method: 'POST',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(corpoDoPost(inicio, fim)),
+    body: JSON.stringify(createBody(start, end)),
   })
-  const corpo = await lerCorpo(resposta)
+  const body = await readBody(response)
 
-  if (resposta.status === 409) {
-    const conflitos = conflitosDoCorpo(corpo)
-    const detalhe = mensagemDoCorpo(corpo)
-    const mensagem = detalhe ?? 'Esse horário conflita com um agendamento existente.'
-    return { ok: false, conflito: true, conflitos, mensagem }
-  }
-
-  if (!resposta.ok) {
+  if (response.status === 409) {
     return {
       ok: false,
-      conflito: false,
-      mensagem: mensagemDoCorpo(corpo) ?? 'Não foi possível criar o agendamento.',
+      conflict: true,
+      conflicts: conflictsFromBody(body),
+      message: messageFromBody(body) ?? CONFLICT_ERROR,
     }
   }
 
-  const agendamento = normalizarAgendamento(corpo, 0)
-  if (agendamento) return { ok: true, agendamento }
+  if (!response.ok) {
+    return { ok: false, conflict: false, message: messageFromBody(body) ?? CREATE_ERROR }
+  }
 
-  const fimEfetivo = fim ?? fimUmaHoraDepois(inicio)
+  const appointment = normalizeAppointment(body, 0)
+  if (appointment) return { ok: true, appointment }
+
+  const effectiveEnd = end ?? oneHourLater(start)
   return {
     ok: true,
-    agendamento: { id: `${inicio}|${fimEfetivo}`, inicio, fim: fimEfetivo },
+    appointment: { id: `${start}|${effectiveEnd}`, start, end: effectiveEnd },
   }
 }
 
-async function lerCorpo(resposta: Response): Promise<unknown> {
-  const texto = await resposta.text()
-  if (!texto) return null
+/**
+ * Lê o corpo da resposta como JSON. Se não for JSON, devolve o texto; se vier vazio, null.
+ */
+async function readBody(response: Response): Promise<unknown> {
+  const text = await response.text()
+  if (!text) return null
   try {
-    return JSON.parse(texto) as unknown
+    return JSON.parse(text) as unknown
   } catch {
-    return texto
+    return text
   }
 }
 
-function extrairLista(corpo: unknown): unknown[] | null {
-  if (Array.isArray(corpo)) return corpo
-  if (!corpo || typeof corpo !== 'object') return null
-  const obj = corpo as Record<string, unknown>
-  for (const chave of ['appointments']) {
-    const valor = lerCampo(obj, chave)
-    if (Array.isArray(valor)) return valor
-  }
-  return null
+/**
+ * Extrai a lista de agendamentos do corpo: um array direto ou o campo appointments.
+ */
+function extractList(body: unknown): unknown[] | null {
+  if (Array.isArray(body)) return body
+  if (!body || typeof body !== 'object') return null
+  const value = readField(body as Record<string, unknown>, 'appointments')
+  return Array.isArray(value) ? value : null
 }
 
-function normalizarAgendamento(valor: unknown, indice: number): Agendamento | null {
-  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return null
-  const obj = valor as Record<string, unknown>
-  const inicio = lerTexto(obj, 'start')
-  const fim = lerTexto(obj, 'end')
-  if (!inicio || !fim) return null
-  if (Number.isNaN(Date.parse(inicio)) || Number.isNaN(Date.parse(fim))) return null
-  const id = lerTexto(obj, 'id') ?? `${inicio}|${fim}|${indice}`
-  return { id, inicio, fim }
+/**
+ * Converte um item da API em agendamento, ou null se faltar início, fim ou se as datas forem inválidas.
+ */
+function normalizeAppointment(value: unknown, index: number): Appointment | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const record = value as Record<string, unknown>
+  const start = readText(record, 'start')
+  const end = readText(record, 'end')
+  if (!start || !end) return null
+  if (Number.isNaN(Date.parse(start)) || Number.isNaN(Date.parse(end))) return null
+  const id = readText(record, 'id') ?? `${start}|${end}|${index}`
+  return { id, start, end }
 }
 
-function conflitosDoCorpo(corpo: unknown): Intervalo[] {
-  if (!corpo || typeof corpo !== 'object' || Array.isArray(corpo)) {
-    return intervalosDe(corpo)
-  }
-  const obj = corpo as Record<string, unknown>
-  const especifico = intervalosDe(
-    lerCampo(obj, 'conflict') ?? lerCampo(obj, 'conflicts') ?? lerCampo(obj, 'appointment'),
+/**
+ * Procura no corpo do 409 os horários que conflitam, se a API os informar.
+ */
+function conflictsFromBody(body: unknown): TimeRange[] {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return rangesIn(body)
+  const record = body as Record<string, unknown>
+  const specific = rangesIn(
+    readField(record, 'conflict') ?? readField(record, 'conflicts') ?? readField(record, 'appointment'),
   )
-  if (especifico.length > 0) return especifico
-  return intervalosDe(corpo)
+  if (specific.length > 0) return specific
+  return rangesIn(body)
 }
 
-function intervalosDe(valor: unknown): Intervalo[] {
-  if (Array.isArray(valor)) return unico(valor.flatMap(intervalosDe))
-  if (!valor || typeof valor !== 'object') return []
-  const obj = valor as Record<string, unknown>
-  const inicio = lerTexto(obj, 'start')
-  const fim = lerTexto(obj, 'end')
-  const proprio = inicio && fim ? [{ inicio, fim }] : []
-  const aninhados = ['conflict', 'conflicts', 'appointment', 'appointments'].flatMap((chave) =>
-    intervalosDe(lerCampo(obj, chave)),
+/**
+ * Coleta os intervalos { start, end } de um valor, inclusive os aninhados, sem repetir.
+ */
+function rangesIn(value: unknown): TimeRange[] {
+  if (Array.isArray(value)) return unique(value.flatMap(rangesIn))
+  if (!value || typeof value !== 'object') return []
+  const record = value as Record<string, unknown>
+  const start = readText(record, 'start')
+  const end = readText(record, 'end')
+  const own = start && end ? [{ start, end }] : []
+  const nested = ['conflict', 'conflicts', 'appointment', 'appointments'].flatMap((key) =>
+    rangesIn(readField(record, key)),
   )
-  return unico([...proprio, ...aninhados])
+  return unique([...own, ...nested])
 }
 
-function unico(intervalos: Intervalo[]): Intervalo[] {
-  const vistos = new Set<string>()
-  return intervalos.filter((intervalo) => {
-    const chave = `${intervalo.inicio}|${intervalo.fim}`
-    if (vistos.has(chave)) return false
-    vistos.add(chave)
+/**
+ * Remove intervalos repetidos, mantendo a primeira ocorrência.
+ */
+function unique(ranges: TimeRange[]): TimeRange[] {
+  const seen = new Set<string>()
+  return ranges.filter((range) => {
+    const key = `${range.start}|${range.end}`
+    if (seen.has(key)) return false
+    seen.add(key)
     return true
   })
 }
 
-function mensagemDoCorpo(corpo: unknown): string | null {
-  if (typeof corpo === 'string' && corpo.trim()) return corpo.trim()
-  if (!corpo || typeof corpo !== 'object' || Array.isArray(corpo)) return null
-  const obj = corpo as Record<string, unknown>
-  for (const chave of ['error', 'mensagem', 'detail', 'title', 'message', 'erro']) {
-    const valor = lerTexto(obj, chave)
-    if (valor) return traduzirMensagem(valor)
+/**
+ * Lê a mensagem de erro do corpo e a traduz para o português quando conhecida.
+ */
+function messageFromBody(body: unknown): string | null {
+  if (typeof body === 'string' && body.trim()) return body.trim()
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const record = body as Record<string, unknown>
+  for (const key of ['error', 'detail', 'title', 'message']) {
+    const value = readText(record, key)
+    if (value) return translateMessage(value)
   }
   return null
 }
 
-function traduzirMensagem(texto: string): string {
-  if (texto === 'An appointment already exists in that time range.') {
-    return 'Esse horário conflita com um agendamento existente.'
-  }
-  if (texto === 'End must be after start.') return 'O fim precisa ser depois do início.'
-  if (texto === 'Start is required.' || texto === 'Start and end are required.') {
-    return 'Não foi possível criar o agendamento.'
-  }
-  return texto
+/**
+ * Traduz as mensagens de erro conhecidas da API para o português.
+ */
+function translateMessage(text: string): string {
+  if (text === 'An appointment already exists in that time range.') return CONFLICT_ERROR
+  if (text === 'End must be after start.') return 'O fim precisa ser depois do início.'
+  if (text === 'Start is required.' || text === 'Start and end are required.') return CREATE_ERROR
+  return text
 }
 
-function lerCampo(obj: Record<string, unknown>, chave: string): unknown {
-  if (chave in obj) return obj[chave]
-  const pascal = chave.charAt(0).toUpperCase() + chave.slice(1)
-  if (pascal in obj) return obj[pascal]
+/**
+ * Lê um campo pelo nome em camelCase ou PascalCase.
+ */
+function readField(record: Record<string, unknown>, key: string): unknown {
+  if (key in record) return record[key]
+  const pascal = key.charAt(0).toUpperCase() + key.slice(1)
+  if (pascal in record) return record[pascal]
   return undefined
 }
 
-function lerTexto(obj: Record<string, unknown>, chave: string): string | null {
-  const valor = lerCampo(obj, chave)
-  if (typeof valor === 'string' && valor.trim()) return valor.trim()
-  if (typeof valor === 'number' && Number.isFinite(valor)) return String(valor)
+/**
+ * Lê um campo como texto não vazio. Números viram texto; o resto vira null.
+ */
+function readText(record: Record<string, unknown>, key: string): string | null {
+  const value = readField(record, key)
+  if (typeof value === 'string' && value.trim()) return value.trim()
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
   return null
 }
