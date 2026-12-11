@@ -83,7 +83,8 @@ export default function ModalAgendar({ sugestaoInicio, aoFechar, aoCriar }: Prop
         aria-labelledby={tituloId}
         onMouseDown={(evento) => evento.stopPropagation()}
       >
-        <h2 id={tituloId}>Agendar</h2>
+        <p className="sobretitulo">FlowDay</p>
+        <h2 id={tituloId}>Novo agendamento</h2>
         <form onSubmit={aoEnviar}>
           <label htmlFor="inicio">Início</label>
           <input

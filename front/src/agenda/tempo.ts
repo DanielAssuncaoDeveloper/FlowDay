@@ -226,6 +226,42 @@ export function sugestaoDeInicio(segunda: DiaCivil, agora = new Date()): string 
   return campoDoDia(dia, hora, 0)
 }
 
+export type Segmento = {
+  inicio: number
+  fim: number
+}
+
+const MINUTOS_DO_DIA = 24 * 60
+
+export function segmentoNoDia(inicio: string, fim: string, inicioDoDia: string): Segmento {
+  const base = Date.parse(inicioDoDia)
+  const a = Math.round((Date.parse(inicio) - base) / 60000)
+  const b = Math.round((Date.parse(fim) - base) / 60000)
+  return { inicio: Math.max(0, a), fim: Math.min(MINUTOS_DO_DIA, b) }
+}
+
+export function faixaVisivel(segmentos: Segmento[], inicioPadrao = 7 * 60, fimPadrao = 21 * 60): Segmento {
+  let inicio = inicioPadrao
+  let fim = fimPadrao
+  for (const segmento of segmentos) {
+    inicio = Math.min(inicio, Math.floor(segmento.inicio / 60) * 60)
+    fim = Math.max(fim, Math.ceil(segmento.fim / 60) * 60)
+  }
+  return { inicio, fim }
+}
+
+export function rotuloDuracao(minutos: number): string {
+  const horas = Math.floor(minutos / 60)
+  const resto = minutos % 60
+  if (horas === 0) return `${resto} min`
+  if (resto === 0) return `${horas}h`
+  return `${horas}h${dois(resto)}`
+}
+
+export function rotuloHora(minutos: number): string {
+  return `${dois(Math.floor(minutos / 60))}h`
+}
+
 export function fimUmaHoraDepois(inicio: string): string {
   return new Date(Date.parse(inicio) + 60 * 60 * 1000).toISOString()
 }

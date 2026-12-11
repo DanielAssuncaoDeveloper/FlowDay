@@ -4,12 +4,43 @@ import { corpoDoPost, criarAgendamento, listarAgendamentos } from '../src/agenda
 import {
   adicionarDias,
   diasDaSemana,
+  faixaVisivel,
   intervaloDaSemana,
   nomeDoDia,
   rotuloDaSemana,
+  rotuloDuracao,
+  segmentoNoDia,
   segundaDaSemana,
   sobrepoe,
 } from '../src/agenda/tempo.ts'
+
+describe('linha do tempo do dia', () => {
+  it('recorta no dia um agendamento que passa da meia-noite', () => {
+    const dia = '2026-12-08T00:00:00-03:00'
+    assert.deepEqual(segmentoNoDia('2026-12-08T10:00:00-03:00', '2026-12-08T11:30:00-03:00', dia), {
+      inicio: 600,
+      fim: 690,
+    })
+    assert.deepEqual(segmentoNoDia('2026-12-08T23:00:00-03:00', '2026-12-09T01:00:00-03:00', dia), {
+      inicio: 1380,
+      fim: 1440,
+    })
+  })
+
+  it('mostra 07h–21h e estica até a hora cheia dos agendamentos de fora', () => {
+    assert.deepEqual(faixaVisivel([]), { inicio: 420, fim: 1260 })
+    assert.deepEqual(faixaVisivel([{ inicio: 375, fim: 450 }, { inicio: 1290, fim: 1335 }]), {
+      inicio: 360,
+      fim: 1380,
+    })
+  })
+
+  it('escreve a duração em horas e minutos', () => {
+    assert.equal(rotuloDuracao(30), '30 min')
+    assert.equal(rotuloDuracao(60), '1h')
+    assert.equal(rotuloDuracao(150), '2h30')
+  })
+})
 
 describe('semana', () => {
   it('começa na segunda e termina no domingo, em UTC−03', () => {
