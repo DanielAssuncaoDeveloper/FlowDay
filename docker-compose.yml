@@ -15,6 +15,11 @@ services:
       context: ./back
     environment:
       ConnectionStrings__Agenda: ${AGENDA_CONNECTION_STRING}
+      Waha__BaseUrl: ${WAHA_BASE_URL}
+      Waha__ApiKey: ${WAHA_API_KEY_PLAIN}
+      Waha__Session: ${WAHA_SESSION}
+      AgendaApi__BaseUrl: ${AgendaApi__BaseUrl}
+      Mcp__Url: ${Mcp__Url}
     ports:
       - "127.0.0.1:${AGENDA_API_PORT}:8080"
       - "127.0.0.1:${MCP_PORT}:8081"
