@@ -28,7 +28,7 @@ public sealed record CreateAppointmentResult(CreateAppointmentStatus Status, App
 public sealed class AppointmentService(IAppointmentRepository repository, IUnitOfWork unitOfWork)
 {
     /// <summary>
-    /// Cria o agendamento. Sem fim, a duração é de uma hora. A consulta de conflito e a gravação ficam na mesma transação.
+    /// Cria o agendamento. Sem fim, a duração é de uma hora. O repositório só rastreia; a gravação acontece no commit.
     /// </summary>
     public async Task<CreateAppointmentResult> CreateAsync(
         DateTimeOffset start,
@@ -41,7 +41,6 @@ public sealed class AppointmentService(IAppointmentRepository repository, IUnitO
             return CreateAppointmentResult.InvalidEnd();
         }
 
-        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         var existing = await repository.ListAsync(start, effectiveEnd, cancellationToken);
         if (existing.Count > 0)
         {
