@@ -4,4 +4,7 @@
     <Project Path="src/FlowDay.Agent/FlowDay.Agent.csproj" />
     <Project Path="src/FlowDay.Mcp/FlowDay.Mcp.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FlowDay.Agenda.Api.Tests/FlowDay.Agenda.Api.Tests.csproj" />
+  </Folder>
 </Solution>
