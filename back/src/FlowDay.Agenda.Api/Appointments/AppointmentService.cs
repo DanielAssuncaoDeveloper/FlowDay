@@ -28,7 +28,7 @@ public sealed record CreateAppointmentResult(CreateAppointmentStatus Status, App
 public sealed class AppointmentService(IAppointmentRepository repository, IUnitOfWork unitOfWork)
 {
     /// <summary>
-    /// Cria o agendamento na mesma transação da consulta de conflito. Sem fim, a duração é de uma hora.
+    /// Cria o agendamento. Sem fim, a duração é de uma hora. A consulta de conflito e a gravação ficam na mesma transação.
     /// </summary>
     public async Task<CreateAppointmentResult> CreateAsync(
         DateTimeOffset start,
@@ -41,28 +41,23 @@ public sealed class AppointmentService(IAppointmentRepository repository, IUnitO
             return CreateAppointmentResult.InvalidEnd();
         }
 
-        CreateAppointmentResult? result = null;
-        await unitOfWork.ExecuteAsync(async transactionCancellation =>
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        var existing = await repository.ListAsync(start, effectiveEnd, cancellationToken);
+        if (existing.Count > 0)
         {
-            var existing = await repository.ListAsync(start, effectiveEnd, transactionCancellation);
-            if (existing.Count > 0)
-            {
-                result = CreateAppointmentResult.Conflict();
-                return;
-            }
+            return CreateAppointmentResult.Conflict();
+        }
 
-            var appointment = new Appointment
-            {
-                Id = Guid.CreateVersion7(),
-                Start = start,
-                End = effectiveEnd
-            };
+        var appointment = new Appointment
+        {
+            Id = Guid.CreateVersion7(),
+            Start = start,
+            End = effectiveEnd
+        };
 
-            await repository.AddAsync(appointment, transactionCancellation);
-            result = CreateAppointmentResult.Created(appointment);
-        }, cancellationToken);
-
-        return result ?? throw new InvalidOperationException("Create did not produce a result.");
+        await repository.AddAsync(appointment, cancellationToken);
+        await unitOfWork.CommitAsync(cancellationToken);
+        return CreateAppointmentResult.Created(appointment);
     }
 
     /// <summary>

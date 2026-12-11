@@ -15,7 +15,7 @@ public sealed class AppointmentServiceTests
     /// </summary>
     public AppointmentServiceTests()
     {
-        _service = new AppointmentService(_repository, new FakeUnitOfWork());
+        _service = new AppointmentService(_repository, new FakeUnitOfWork(_repository));
     }
 
     /// <summary>

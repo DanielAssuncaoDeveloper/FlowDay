@@ -5,16 +5,17 @@ namespace FlowDay.Agenda.Api.Tests;
 public sealed class FakeAppointmentRepository : IAppointmentRepository
 {
     private readonly List<Appointment> _appointments = [];
+    private readonly List<Appointment> _pending = [];
 
     public IReadOnlyList<Appointment> Appointments => _appointments;
 
     /// <summary>
-    /// Inclui um agendamento já montado, sem passar pela regra de criação.
+    /// Inclui um agendamento já gravado, sem passar pela regra de criação.
     /// </summary>
     public void Store(Appointment appointment) => _appointments.Add(appointment);
 
     /// <summary>
-    /// Devolve os agendamentos guardados que cruzam o intervalo, ordenados pelo início.
+    /// Devolve os agendamentos gravados que cruzam o intervalo, ordenados pelo início.
     /// </summary>
     public Task<IReadOnlyList<Appointment>> ListAsync(
         DateTimeOffset start,
@@ -31,12 +32,26 @@ public sealed class FakeAppointmentRepository : IAppointmentRepository
     }
 
     /// <summary>
-    /// Guarda o agendamento em memória.
+    /// Coloca o agendamento no rastreamento, sem gravar.
     /// </summary>
     public Task AddAsync(Appointment appointment, CancellationToken cancellationToken)
     {
         _ = cancellationToken;
-        Store(appointment);
+        _pending.Add(appointment);
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Grava o que está no rastreamento.
+    /// </summary>
+    public void Commit()
+    {
+        _appointments.AddRange(_pending);
+        _pending.Clear();
+    }
+
+    /// <summary>
+    /// Descarta o que está no rastreamento.
+    /// </summary>
+    public void Discard() => _pending.Clear();
 }

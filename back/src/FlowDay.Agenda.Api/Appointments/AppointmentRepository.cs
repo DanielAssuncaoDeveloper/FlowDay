@@ -20,11 +20,12 @@ public sealed class AppointmentRepository(AppointmentDbContext db) : IAppointmen
     }
 
     /// <summary>
-    /// Insere o agendamento e salva.
+    /// Inclui o agendamento no rastreamento, sem gravar.
     /// </summary>
-    public async Task AddAsync(Appointment appointment, CancellationToken cancellationToken)
+    public Task AddAsync(Appointment appointment, CancellationToken cancellationToken)
     {
+        _ = cancellationToken;
         db.Appointments.Add(appointment);
-        await db.SaveChangesAsync(cancellationToken);
+        return Task.CompletedTask;
     }
 }

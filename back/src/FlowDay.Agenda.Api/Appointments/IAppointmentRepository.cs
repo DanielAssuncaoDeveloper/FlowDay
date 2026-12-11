@@ -11,7 +11,7 @@ public interface IAppointmentRepository
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Grava o agendamento.
+    /// Inclui o agendamento no rastreamento. Quem grava é a unidade de trabalho.
     /// </summary>
     Task AddAsync(Appointment appointment, CancellationToken cancellationToken);
 }

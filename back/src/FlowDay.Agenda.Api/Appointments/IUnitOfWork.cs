@@ -3,7 +3,12 @@ namespace FlowDay.Agenda.Api.Appointments;
 public interface IUnitOfWork
 {
     /// <summary>
-    /// Executa as operações na mesma transação e confirma se nenhuma falhar.
+    /// Abre uma transação. Se já houver uma, devolve a mesma.
     /// </summary>
-    Task ExecuteAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken);
+    Task<IDatabaseTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Grava o que está no rastreamento e confirma a transação.
+    /// </summary>
+    Task CommitAsync(CancellationToken cancellationToken);
 }
