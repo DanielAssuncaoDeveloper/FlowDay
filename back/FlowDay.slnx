@@ -6,5 +6,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/FlowDay.Agenda.Api.Tests/FlowDay.Agenda.Api.Tests.csproj" />
+    <Project Path="tests/FlowDay.Mcp.Tests/FlowDay.Mcp.Tests.csproj" />
   </Folder>
+
 </Solution>
