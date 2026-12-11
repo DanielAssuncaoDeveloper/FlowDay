@@ -1,3 +1,5 @@
+import TelaSemana from './TelaSemana.tsx'
+
 export default function App() {
-  return <main />
+  return <TelaSemana />
 }

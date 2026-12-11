@@ -1,3 +1,311 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: light;
+  --fundo: #f3efe6;
+  --papel: #fffdf8;
+  --tinta: #1d1914;
+  --mudo: #6a6258;
+  --linha: #e3dace;
+  --acento: #4a2578;
+  --acento-escuro: #35185a;
+  --hoje: #f4ecff;
+  --hoje-linha: #d7c4f3;
+  --perigo: #8f1d32;
+  --perigo-fundo: #fde8ea;
+  --sombra: 0 24px 60px rgba(48, 28, 8, 0.12);
+  font-family: "Segoe UI", Aptos, sans-serif;
+  line-height: 1.4;
+}
+
 body {
   margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 420px at 0% -10%, rgba(74, 37, 120, 0.16), transparent 60%),
+    var(--fundo);
+  color: var(--tinta);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.tela {
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 32px 0 56px;
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 16px;
+}
+
+.marca {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--acento);
+  font-weight: 700;
+}
+
+h1 {
+  margin: 2px 0 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.primario,
+.secundario,
+.seta {
+  border: 0;
+  cursor: pointer;
+}
+
+.primario {
+  background: var(--acento);
+  color: white;
+  border-radius: 999px;
+  padding: 12px 20px;
+  font-weight: 600;
+}
+
+.primario:hover {
+  background: var(--acento-escuro);
+}
+
+.primario:disabled,
+.secundario:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.navegacao {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  margin: 28px 0 12px;
+}
+
+.periodo {
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  font-family: "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: clamp(1.15rem, 2.4vw, 2rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.seta {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--papel);
+  border: 1px solid var(--linha);
+  font-size: 1.8rem;
+  line-height: 1;
+  color: var(--tinta);
+}
+
+.seta:hover {
+  border-color: var(--acento);
+  color: var(--acento);
+}
+
+.status {
+  margin: 0 0 12px;
+  color: var(--mudo);
+}
+
+.status--erro {
+  color: var(--perigo);
+}
+
+.grade {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dia {
+  background: var(--papel);
+  border: 1px solid var(--linha);
+  border-radius: 16px;
+  min-height: 240px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dia--hoje {
+  background: var(--hoje);
+  border-color: var(--hoje-linha);
+}
+
+.dia header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nome {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.data {
+  color: var(--mudo);
+  font-size: 0.85rem;
+}
+
+.dia--hoje .data {
+  color: var(--acento);
+  font-weight: 700;
+}
+
+.livre {
+  margin: 0;
+  color: var(--mudo);
+  font-size: 0.85rem;
+}
+
+.blocos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.blocos li {
+  background: white;
+  border-left: 4px solid var(--acento);
+  border-radius: 0 10px 10px 0;
+  padding: 8px 10px;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92rem;
+}
+
+.cortina {
+  position: fixed;
+  inset: 0;
+  background: rgba(29, 25, 20, 0.48);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 2;
+}
+
+.dialogo {
+  width: min(440px, 100%);
+  background: var(--papel);
+  border-radius: 20px;
+  padding: 22px 22px 18px;
+  box-shadow: var(--sombra);
+}
+
+.dialogo h2 {
+  margin: 0 0 16px;
+  font-family: "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: 1.8rem;
+  font-weight: 500;
+}
+
+.dialogo form {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialogo label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.opcional {
+  font-weight: 500;
+  color: var(--mudo);
+}
+
+.dialogo input {
+  border: 1px solid var(--linha);
+  background: white;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.dialogo input:focus {
+  outline: 2px solid var(--acento);
+  border-color: transparent;
+}
+
+.ajuda {
+  margin: -6px 0 14px;
+  color: var(--mudo);
+  font-size: 0.85rem;
+}
+
+.conflito {
+  background: var(--perigo-fundo);
+  color: var(--perigo);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.conflito p,
+.conflito ul {
+  margin: 0;
+}
+
+.conflito ul {
+  padding-left: 1.1rem;
+  margin-top: 6px;
+}
+
+.acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.secundario {
+  background: transparent;
+  color: var(--tinta);
+  border-radius: 999px;
+  padding: 12px 16px;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .grade {
+    grid-template-columns: 1fr;
+  }
+
+  .dia {
+    min-height: 0;
+  }
+
+  .topo {
+    align-items: stretch;
+    flex-direction: column;
+  }
 }
