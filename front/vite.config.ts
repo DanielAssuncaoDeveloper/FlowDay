@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       proxy: {
-        '/agendamentos': {
+        '/appointments': {
           target: origem,
           changeOrigin: true,
         },

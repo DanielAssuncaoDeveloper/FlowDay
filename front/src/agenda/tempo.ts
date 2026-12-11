@@ -1,6 +1,5 @@
 export const FUSO = 'America/Sao_Paulo'
 export const OFFSET = '-03:00'
-export const DURACAO_PADRAO = '01:00:00'
 
 const DIAS_EN: Record<string, number> = {
   Sun: 0,

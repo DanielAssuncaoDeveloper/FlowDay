@@ -54,44 +54,36 @@ describe('semana', () => {
 })
 
 describe('post de agendamento', () => {
-  it('envia duração de 1 hora quando não há fim', () => {
+  it('omite o fim para a API assumir 1 hora', () => {
     assert.deepEqual(corpoDoPost('2026-12-08T09:00:00-03:00', null), {
-      inicio: '2026-12-08T09:00:00-03:00',
-      duracao: '01:00:00',
+      start: '2026-12-08T09:00:00-03:00',
     })
   })
 
   it('envia o fim quando ele foi informado', () => {
     assert.deepEqual(corpoDoPost('2026-12-08T09:00:00-03:00', '2026-12-08T10:30:00-03:00'), {
-      inicio: '2026-12-08T09:00:00-03:00',
-      fim: '2026-12-08T10:30:00-03:00',
+      start: '2026-12-08T09:00:00-03:00',
+      end: '2026-12-08T10:30:00-03:00',
     })
   })
 
   it('devolve o conflito quando a API responde 409', async () => {
     const original = globalThis.fetch
-    globalThis.fetch = async (_entrada, init) => {
+    globalThis.fetch = async (entrada, init) => {
+      const url = new URL(String(entrada), 'http://localhost')
+      assert.equal(url.pathname, '/appointments')
       const corpo = JSON.parse(String(init?.body))
-      assert.equal(corpo.duracao, '01:00:00')
-      assert.equal(corpo.fim, undefined)
+      assert.deepEqual(corpo, { start: '2026-12-08T10:30:00-03:00' })
       return new Response(
-        JSON.stringify({
-          mensagem: 'Horário ocupado.',
-          conflito: {
-            inicio: '2026-12-08T10:00:00-03:00',
-            fim: '2026-12-08T11:00:00-03:00',
-          },
-        }),
+        JSON.stringify({ error: 'An appointment already exists in that time range.' }),
         { status: 409, headers: { 'Content-Type': 'application/json' } },
       )
     }
     try {
       const resultado = await criarAgendamento('2026-12-08T10:30:00-03:00', null)
       if (!resultado.ok && resultado.conflito) {
-        assert.equal(resultado.mensagem, 'Horário ocupado.')
-        assert.deepEqual(resultado.conflitos, [
-          { inicio: '2026-12-08T10:00:00-03:00', fim: '2026-12-08T11:00:00-03:00' },
-        ])
+        assert.equal(resultado.mensagem, 'Esse horário conflita com um agendamento existente.')
+        assert.deepEqual(resultado.conflitos, [])
       } else {
         throw new Error('esperava conflito')
       }
@@ -104,14 +96,14 @@ describe('post de agendamento', () => {
     const original = globalThis.fetch
     globalThis.fetch = async (entrada) => {
       const url = new URL(String(entrada), 'http://localhost')
-      assert.equal(url.pathname, '/agendamentos')
-      assert.equal(url.searchParams.get('inicio'), '2026-12-07T00:00:00-03:00')
-      assert.equal(url.searchParams.get('fim'), '2026-12-14T00:00:00-03:00')
+      assert.equal(url.pathname, '/appointments')
+      assert.equal(url.searchParams.get('start'), '2026-12-07T00:00:00-03:00')
+      assert.equal(url.searchParams.get('end'), '2026-12-14T00:00:00-03:00')
       return new Response(
         JSON.stringify([
-          { id: 'dentro', inicio: '2026-12-08T10:00:00-03:00', fim: '2026-12-08T11:00:00-03:00' },
-          { id: 'fora', inicio: '2026-12-15T16:00:00-03:00', fim: '2026-12-15T17:00:00-03:00' },
-          { id: 'borda', inicio: '2026-12-07T00:00:00-03:00', fim: '2026-12-07T00:00:00-03:00' },
+          { id: 'dentro', start: '2026-12-08T10:00:00-03:00', end: '2026-12-08T11:00:00-03:00' },
+          { id: 'fora', start: '2026-12-15T16:00:00-03:00', end: '2026-12-15T17:00:00-03:00' },
+          { id: 'borda', start: '2026-12-07T00:00:00-03:00', end: '2026-12-07T00:00:00-03:00' },
         ]),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       )

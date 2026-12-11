@@ -1,8 +1,8 @@
-import { DURACAO_PADRAO, fimUmaHoraDepois, sobrepoe } from './tempo.ts'
+import { fimUmaHoraDepois, sobrepoe } from './tempo.ts'
 
-// GET /agendamentos?inicio=&fim= usa o intervalo [início, fim) em ISO-8601, offset −03:00.
-// POST /agendamentos envia { inicio, fim } ou, sem fim, { inicio, duracao: "01:00:00" }.
-// Um 409 traz o conflito em conflito, conflitos ou no próprio objeto { inicio, fim }.
+// GET /appointments?start=&end= usa o intervalo [start, end) em ISO-8601, offset −03:00.
+// POST /appointments envia { start, end }. Sem end, a API assume 1 hora.
+// Um 409 é conflito e o corpo traz { error }.
 
 export type Agendamento = {
   id: string
@@ -15,9 +15,10 @@ export type Intervalo = {
   fim: string
 }
 
-export type CorpoAgendamento =
-  | { inicio: string; fim: string }
-  | { inicio: string; duracao: string }
+export type CorpoAgendamento = {
+  start: string
+  end?: string
+}
 
 export type ResultadoCriacao =
   | { ok: true; agendamento: Agendamento }
@@ -25,8 +26,8 @@ export type ResultadoCriacao =
   | { ok: false; conflito: false; mensagem: string }
 
 export function corpoDoPost(inicio: string, fim: string | null): CorpoAgendamento {
-  if (fim) return { inicio, fim }
-  return { inicio, duracao: DURACAO_PADRAO }
+  if (fim) return { start: inicio, end: fim }
+  return { start: inicio }
 }
 
 export async function listarAgendamentos(
@@ -34,7 +35,7 @@ export async function listarAgendamentos(
   fim: string,
   sinal: AbortSignal,
 ): Promise<Agendamento[]> {
-  const url = `/agendamentos?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}`
+  const url = `/appointments?start=${encodeURIComponent(inicio)}&end=${encodeURIComponent(fim)}`
   const resposta = await fetch(url, {
     method: 'GET',
     headers: { Accept: 'application/json' },
@@ -65,7 +66,7 @@ export async function criarAgendamento(
   inicio: string,
   fim: string | null,
 ): Promise<ResultadoCriacao> {
-  const resposta = await fetch('/agendamentos', {
+  const resposta = await fetch('/appointments', {
     method: 'POST',
     headers: {
       Accept: 'application/json',
@@ -114,7 +115,7 @@ function extrairLista(corpo: unknown): unknown[] | null {
   if (Array.isArray(corpo)) return corpo
   if (!corpo || typeof corpo !== 'object') return null
   const obj = corpo as Record<string, unknown>
-  for (const chave of ['agendamentos', 'itens', 'items']) {
+  for (const chave of ['appointments']) {
     const valor = lerCampo(obj, chave)
     if (Array.isArray(valor)) return valor
   }
@@ -124,8 +125,8 @@ function extrairLista(corpo: unknown): unknown[] | null {
 function normalizarAgendamento(valor: unknown, indice: number): Agendamento | null {
   if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return null
   const obj = valor as Record<string, unknown>
-  const inicio = lerTexto(obj, 'inicio')
-  const fim = lerTexto(obj, 'fim')
+  const inicio = lerTexto(obj, 'start')
+  const fim = lerTexto(obj, 'end')
   if (!inicio || !fim) return null
   if (Number.isNaN(Date.parse(inicio)) || Number.isNaN(Date.parse(fim))) return null
   const id = lerTexto(obj, 'id') ?? `${inicio}|${fim}|${indice}`
@@ -137,7 +138,9 @@ function conflitosDoCorpo(corpo: unknown): Intervalo[] {
     return intervalosDe(corpo)
   }
   const obj = corpo as Record<string, unknown>
-  const especifico = intervalosDe(lerCampo(obj, 'conflito') ?? lerCampo(obj, 'conflitos'))
+  const especifico = intervalosDe(
+    lerCampo(obj, 'conflict') ?? lerCampo(obj, 'conflicts') ?? lerCampo(obj, 'appointment'),
+  )
   if (especifico.length > 0) return especifico
   return intervalosDe(corpo)
 }
@@ -146,10 +149,10 @@ function intervalosDe(valor: unknown): Intervalo[] {
   if (Array.isArray(valor)) return unico(valor.flatMap(intervalosDe))
   if (!valor || typeof valor !== 'object') return []
   const obj = valor as Record<string, unknown>
-  const inicio = lerTexto(obj, 'inicio')
-  const fim = lerTexto(obj, 'fim')
+  const inicio = lerTexto(obj, 'start')
+  const fim = lerTexto(obj, 'end')
   const proprio = inicio && fim ? [{ inicio, fim }] : []
-  const aninhados = ['conflito', 'conflitos', 'agendamento', 'agendamentos'].flatMap((chave) =>
+  const aninhados = ['conflict', 'conflicts', 'appointment', 'appointments'].flatMap((chave) =>
     intervalosDe(lerCampo(obj, chave)),
   )
   return unico([...proprio, ...aninhados])
@@ -169,11 +172,22 @@ function mensagemDoCorpo(corpo: unknown): string | null {
   if (typeof corpo === 'string' && corpo.trim()) return corpo.trim()
   if (!corpo || typeof corpo !== 'object' || Array.isArray(corpo)) return null
   const obj = corpo as Record<string, unknown>
-  for (const chave of ['mensagem', 'detail', 'title', 'message', 'erro']) {
+  for (const chave of ['error', 'mensagem', 'detail', 'title', 'message', 'erro']) {
     const valor = lerTexto(obj, chave)
-    if (valor) return valor
+    if (valor) return traduzirMensagem(valor)
   }
   return null
+}
+
+function traduzirMensagem(texto: string): string {
+  if (texto === 'An appointment already exists in that time range.') {
+    return 'Esse horário conflita com um agendamento existente.'
+  }
+  if (texto === 'End must be after start.') return 'O fim precisa ser depois do início.'
+  if (texto === 'Start is required.' || texto === 'Start and end are required.') {
+    return 'Não foi possível criar o agendamento.'
+  }
+  return texto
 }
 
 function lerCampo(obj: Record<string, unknown>, chave: string): unknown {
