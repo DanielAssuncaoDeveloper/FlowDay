@@ -1,12 +1,27 @@
 namespace FlowDay.Agent.Llm;
 
+public sealed record LlmMessage(
+    string Role,
+    string Content,
+    string? ToolCallId = null,
+    IReadOnlyList<LlmToolCall>? ToolCalls = null);
+
+public sealed record LlmToolCall(string Id, string Name, string ArgumentsJson);
+
+public sealed record LlmToolDefinition(string Name, string Description, string ParametersJson);
+
+public sealed record LlmCompletion(string? Content, IReadOnlyList<LlmToolCall> ToolCalls);
+
 /// <summary>
-/// Extensão futura para o loop com LLM. Sem implementação nesta issue.
+/// Cliente de completions com suporte a tool calls. O loop fica no Agent.
 /// </summary>
 public interface ILlmClient
 {
     /// <summary>
-    /// Gera a próxima resposta a partir do histórico. Não usado nesta entrega.
+    /// Uma chamada ao modelo. O loop fica no Agent.
     /// </summary>
-    Task<string> CompleteAsync(IReadOnlyList<(string Role, string Content)> turns, CancellationToken cancellationToken);
+    Task<LlmCompletion> CompleteAsync(
+        IReadOnlyList<LlmMessage> messages,
+        IReadOnlyList<LlmToolDefinition> tools,
+        CancellationToken cancellationToken);
 }
