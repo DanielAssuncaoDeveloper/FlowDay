@@ -5,6 +5,7 @@ Mudanças funcionais, técnicas e arquiteturais. Sem diário de commit.
 ## [Unreleased]
 
 ### Added
+- VS: projeto Docker Compose na solução aponta ao `docker-compose.yml` da raiz (F5 sobe o stack FlowDay existente; sem compose paralelo).
 - API: `POST /messages` encaminha texto ao WAHA (`sendText`) e responde `202` no aceite.
 - MCP: tools `appointments_list`, `appointments_create` e `send_message` como proxy HTTP da Agenda.Api.
 - Agent: webhook `POST /webhooks/whatsapp`, cache por `@lid` (TTL 10 min) e envio da resposta placeholder via MCP `send_message`, sem LLM.

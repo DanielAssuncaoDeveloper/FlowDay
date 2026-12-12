@@ -9,6 +9,8 @@
     <Project Path="tests/FlowDay.Mcp.Tests/FlowDay.Mcp.Tests.csproj" />
     <Project Path="tests/FlowDay.Agent.Tests/FlowDay.Agent.Tests.csproj" />
   </Folder>
-
-
+  <Project Path="../docker-compose.dcproj">
+    <Build />
+  </Project>
 </Solution>
+

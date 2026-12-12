@@ -59,6 +59,12 @@
 - Consulte `docs/` antes de mudar. Atualize changelog, arquitetura e decisões no mesmo PR.
 - Não invente comportamento. Não documente o óbvio. Não apague histórico do changelog.
 
+## Debug local (Visual Studio)
+
+- Startup: projeto `docker-compose` (`../docker-compose.dcproj`), perfil **Docker Compose**.
+- Sobe o compose da raiz do repo (`docker-compose.yml`: front, back, waha, postgres). Sem stack paralelo.
+- Segredos: `.env` na raiz (`DockerComposeEnvFilePath`).
+
 ## Comportamento do agente
 
 - Antes: leia a estrutura, reaproveite o padrão, veja impacto e conflitos.
