@@ -5,7 +5,7 @@ Mudanças funcionais, técnicas e arquiteturais. Sem diário de commit.
 ## [Unreleased]
 
 ### Added
-- VS: `back/docker-compose.dcproj` aponta ao compose da raiz; perfil **Docker Compose (debug .NET)** sobe infra e deixa Api/Mcp/Agent debuggáveis via perfil `http` nos projetos.
+- VS: `back/docker-compose.dcproj` aponta ao `docker-compose.yml` da raiz (F5 sobe o stack existente; override vazio só para o tooling do VS).
 - API: `POST /messages` encaminha texto ao WAHA (`sendText`) e responde `202` no aceite.
 - MCP: tools `appointments_list`, `appointments_create` e `send_message` como proxy HTTP da Agenda.Api.
 - Agent: webhook `POST /webhooks/whatsapp`, cache por `@lid` (TTL 10 min) e envio da resposta placeholder via MCP `send_message`, sem LLM.
