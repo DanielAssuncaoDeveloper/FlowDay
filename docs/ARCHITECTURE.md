@@ -8,11 +8,11 @@ Descrever a arquitetura atual. Reflete o código, não o plano.
 
 ## Componentes
 
-| Componente | Projeto | Responsabilidade |
-|---|---|---|
-| API | `FlowDay.Agenda.Api` | HTTP de agenda (`/appointments`) e envio (`/messages` → WAHA) |
-| MCP | `FlowDay.Mcp` | Tools MCP em `/mcp` que proxyam a API |
-| Agente | `FlowDay.Agent` | Webhook WhatsApp, cache por `@lid`, loop LLM ↔ MCP, envio via tools |
+| Componente | Projeto | Container Compose | Responsabilidade |
+|---|---|---|---|
+| API | `FlowDay.Agenda.Api` | `flowday.agenda.api` | HTTP de agenda (`/appointments`) e envio (`/messages` → WAHA) |
+| MCP | `FlowDay.Mcp` | `flowday.mcp` | Tools MCP em `/mcp` que proxyam a API |
+| Agente | `FlowDay.Agent` | `flowday.agent` | Webhook WhatsApp, cache por `@lid`, loop LLM ↔ MCP, envio via tools |
 
 ## Fluxo WhatsApp
 

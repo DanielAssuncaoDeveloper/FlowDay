@@ -9,27 +9,53 @@ services:
       - "127.0.0.1:${FRONT_PORT}:80"
     restart: unless-stopped
 
-  back:
-    image: flowday-back
+  flowday.agenda.api:
+    image: ${DOCKER_REGISTRY-}flowdayagendaapi
     build:
       context: ./back
+      dockerfile: src/FlowDay.Agenda.Api/Dockerfile
     environment:
       ConnectionStrings__Agenda: ${AGENDA_CONNECTION_STRING}
       Waha__BaseUrl: ${WAHA_BASE_URL}
       Waha__ApiKey: ${WAHA_API_KEY_PLAIN}
       Waha__Session: ${WAHA_SESSION}
-      AgendaApi__BaseUrl: ${AgendaApi__BaseUrl}
-      Mcp__Url: ${Mcp__Url}
+    ports:
+      - "127.0.0.1:${AGENDA_API_PORT}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      waha:
+        condition: service_started
+    restart: unless-stopped
+
+  flowday.mcp:
+    image: ${DOCKER_REGISTRY-}flowdaymcp
+    build:
+      context: ./back
+      dockerfile: src/FlowDay.Mcp/Dockerfile
+    environment:
+      # Docker DNS (not 127.0.0.1 — each app is its own container)
+      AgendaApi__BaseUrl: http://flowday.agenda.api:8080
+    ports:
+      - "127.0.0.1:${MCP_PORT}:8080"
+    depends_on:
+      - flowday.agenda.api
+    restart: unless-stopped
+
+  flowday.agent:
+    image: ${DOCKER_REGISTRY-}flowdayagent
+    build:
+      context: ./back
+      dockerfile: src/FlowDay.Agent/Dockerfile
+    environment:
+      Mcp__Url: http://flowday.mcp:8080/mcp
       Llm__BaseUrl: ${Llm__BaseUrl}
       Llm__ApiKey: ${Llm__ApiKey}
       Llm__Model: ${Llm__Model}
     ports:
-      - "127.0.0.1:${AGENDA_API_PORT}:8080"
-      - "127.0.0.1:${MCP_PORT}:8081"
-      - "127.0.0.1:${AGENT_PORT}:8082"
+      - "127.0.0.1:${AGENT_PORT}:8080"
     depends_on:
-      postgres:
-        condition: service_healthy
+      - flowday.mcp
     restart: unless-stopped
 
   waha:

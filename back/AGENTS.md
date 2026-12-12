@@ -62,8 +62,9 @@
 ## Debug local (Visual Studio)
 
 - Startup: projeto `docker-compose` (`back/docker-compose.dcproj`), perfil **Docker Compose**.
-- `DockerComposeBaseFilePath` aponta ao compose da raiz (`../docker-compose.yml`) — sem stack paralelo.
-- Segredos: `.env` na raiz. `docker-compose.override.yml` na raiz fica vazio (só para o VS).
+- Compose da raiz: um serviço/imagem por app (`flowday.agenda.api`, `flowday.mcp`, `flowday.agent`) + front/waha/postgres.
+- F5 usa `StartDebugging` nos três .NET; breakpoints funcionam no container.
+- Segredos: `.env` na raiz (`DockerComposeEnvFilePath`).
 
 ## Comportamento do agente
 

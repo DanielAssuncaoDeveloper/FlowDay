@@ -1,3 +1,16 @@
-# Visual Studio expects docker-compose.override.yml next to the base file.
-# Intentionally empty so CLI `docker compose up` and VS F5 share the same stack.
-services: {}
+# Local / Visual Studio overrides (merged automatically with docker-compose.yml).
+services:
+  flowday.agenda.api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+
+  flowday.mcp:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+
+  flowday.agent:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
