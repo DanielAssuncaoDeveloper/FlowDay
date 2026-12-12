@@ -59,6 +59,12 @@
 - Consulte `docs/` antes de mudar. Atualize changelog, arquitetura e decisões no mesmo PR.
 - Não invente comportamento. Não documente o óbvio. Não apague histórico do changelog.
 
+## Debug local (Visual Studio + Docker Compose)
+
+- Startup: projeto `docker-compose` na solução (`back/docker-compose.dcproj`), perfil **Docker Compose**.
+- Sobe Agenda.Api, Mcp e Agent com debugger; postgres e WAHA sem debugger.
+- Segredos vêm do `.env` na raiz do repo (`DockerComposeEnvFilePath`). O `docker-compose.yml` da raiz (produção, imagem única `back`) não é usado neste F5.
+
 ## Comportamento do agente
 
 - Antes: leia a estrutura, reaproveite o padrão, veja impacto e conflitos.

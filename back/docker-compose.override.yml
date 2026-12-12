@@ -1,0 +1,92 @@
+# Local Development overrides for Visual Studio F5 / Docker Compose.
+# Secrets and ports come from the repo-root .env (see PR / AGENTS notes).
+services:
+  flowday.agenda.api:
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Agenda: ${AGENDA_CONNECTION_STRING:-Host=postgres;Port=5432;Database=agenda;Username=flowday;Password=changeme}
+      Waha__BaseUrl: ${WAHA_BASE_URL:-http://waha:3000}
+      Waha__ApiKey: ${WAHA_API_KEY_PLAIN:-changeme}
+      Waha__Session: ${WAHA_SESSION:-default}
+    ports:
+      - "127.0.0.1:${AGENDA_API_PORT:-5080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      waha:
+        condition: service_started
+
+  flowday.mcp:
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      # Docker DNS (root .env uses 127.0.0.1 for the single-container prod image)
+      AgendaApi__BaseUrl: http://flowday.agenda.api:8080
+    ports:
+      - "127.0.0.1:${MCP_PORT:-5081}:8080"
+    depends_on:
+      flowday.agenda.api:
+        condition: service_started
+
+  flowday.agent:
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      Mcp__Url: http://flowday.mcp:8080/mcp
+      Llm__BaseUrl: ${Llm__BaseUrl:-https://generativelanguage.googleapis.com/v1beta/openai/}
+      Llm__ApiKey: ${Llm__ApiKey:-}
+      Llm__Model: ${Llm__Model:-gemini-3.8-flash}
+    ports:
+      - "127.0.0.1:${AGENT_PORT:-5082}:8080"
+    depends_on:
+      flowday.mcp:
+        condition: service_started
+
+  postgres:
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-flowday}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${POSTGRES_DB:-agenda}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - agenda-vs-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  waha:
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY:-changeme}
+      WAHA_API_KEY_PLAIN: ${WAHA_API_KEY_PLAIN:-changeme}
+      WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME:-admin}
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:-changeme}
+      WHATSAPP_SWAGGER_USERNAME: ${WHATSAPP_SWAGGER_USERNAME:-admin}
+      WHATSAPP_SWAGGER_PASSWORD: ${WHATSAPP_SWAGGER_PASSWORD:-changeme}
+      WHATSAPP_START_SESSION: ${WHATSAPP_START_SESSION:-default}
+    ports:
+      - "127.0.0.1:${WAHA_PORT:-3000}:3000"
+    volumes:
+      - waha-vs-sessions:/app/.sessions
+
+volumes:
+  agenda-vs-data:
+  waha-vs-sessions:

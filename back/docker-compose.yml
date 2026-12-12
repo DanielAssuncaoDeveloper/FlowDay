@@ -1,0 +1,28 @@
+# Debug/orchestration for Visual Studio only.
+# Production stack remains the repo-root docker-compose.yml (single back image).
+name: flowday-vs
+
+services:
+  flowday.agenda.api:
+    image: ${DOCKER_REGISTRY-}flowdayagendaapi
+    build:
+      context: .
+      dockerfile: src/FlowDay.Agenda.Api/Dockerfile
+
+  flowday.mcp:
+    image: ${DOCKER_REGISTRY-}flowdaymcp
+    build:
+      context: .
+      dockerfile: src/FlowDay.Mcp/Dockerfile
+
+  flowday.agent:
+    image: ${DOCKER_REGISTRY-}flowdayagent
+    build:
+      context: .
+      dockerfile: src/FlowDay.Agent/Dockerfile
+
+  postgres:
+    image: postgres:19-alpine
+
+  waha:
+    image: devlikeapro/waha:latest-2026.11.1
