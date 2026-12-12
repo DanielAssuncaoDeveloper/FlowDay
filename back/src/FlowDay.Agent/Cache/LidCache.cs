@@ -76,6 +76,11 @@ public sealed class LidEntry
 
     public object SyncRoot { get; } = new();
 
+    /// <summary>
+    /// Serializa o atendimento completo do @lid (MCP/LLM fora do SyncRoot).
+    /// </summary>
+    public SemaphoreSlim Gate { get; } = new(1, 1);
+
     public string Lid { get; }
 
     public string To { get; private set; } = string.Empty;
