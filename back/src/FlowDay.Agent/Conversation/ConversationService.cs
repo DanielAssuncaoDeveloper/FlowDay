@@ -23,7 +23,7 @@ public sealed class ConversationService(
     private static readonly TimeZoneInfo SaoPauloZone = ResolveSaoPauloZone();
 
     /// <summary>
-    /// Processa a mensagem: cache, loop LLM/MCP (ou placeholder) e envio via send_message.
+    /// Processa a mensagem: cache, loop LLM/MCP e envio via send_message.
     /// </summary>
     public async Task HandleAsync(IncomingWhatsAppMessage message, CancellationToken cancellationToken)
     {
@@ -31,27 +31,9 @@ public sealed class ConversationService(
         await entry.Gate.WaitAsync(cancellationToken);
         try
         {
-            var now = timeProvider.GetUtcNow();
-            lock (entry.SyncRoot)
-            {
-                entry.AddTurn("user", message.Text, now);
-            }
+            entry.AddTurn("user", message.Text, timeProvider.GetUtcNow());
 
-            var llmOpts = llmOptions.Value;
-            string? sentText;
-            if (string.IsNullOrWhiteSpace(llmOpts.ApiKey))
-            {
-                sentText = await SendAndRememberAsync(
-                    entry,
-                    message.ChatId,
-                    conversationOptions.Value.PlaceholderReply,
-                    cancellationToken);
-            }
-            else
-            {
-                sentText = await RunLlmLoopAsync(entry, message, cancellationToken);
-            }
-
+            var sentText = await RunLlmLoopAsync(entry, message, cancellationToken);
             if (sentText is null)
             {
                 logger.LogWarning("No WhatsApp reply was sent for lid {Lid}.", message.Lid);
@@ -90,13 +72,7 @@ public sealed class ConversationService(
             new("system", BuildSystemPrompt(nowLocal, message.ChatId))
         };
 
-        IReadOnlyList<ConversationTurn> history;
-        lock (entry.SyncRoot)
-        {
-            history = entry.Turns.ToArray();
-        }
-
-        foreach (var turn in history)
+        foreach (var turn in entry.Turns)
         {
             messages.Add(new LlmMessage(turn.Role, turn.Content));
         }
@@ -213,12 +189,7 @@ public sealed class ConversationService(
     }
 
     private void RememberAssistant(LidEntry entry, string text)
-    {
-        lock (entry.SyncRoot)
-        {
-            entry.AddTurn("assistant", text, timeProvider.GetUtcNow());
-        }
-    }
+        => entry.AddTurn("assistant", text, timeProvider.GetUtcNow());
 
     private static string BuildSystemPrompt(DateTimeOffset nowLocal, string chatId)
         =>

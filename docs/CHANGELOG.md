@@ -14,18 +14,18 @@ Mudanças funcionais, técnicas e arquiteturais. Sem diário de commit.
 - Compose/env: `WAHA_BASE_URL`, `WAHA_SESSION`, `AgendaApi__BaseUrl` e `Mcp__Url` para ligar API, MCP e Agent no mesmo container.
 - Agent: webhook responde `200` e processa em background; dedup de `MessageId` (TTL 10 min).
 - Compose/env: `Llm__BaseUrl`, `Llm__ApiKey` e `Llm__Model` (chave só no `.env` local).
+- Agent: sem `Llm__ApiKey` (ou qualquer falha do client LLM) envia `FallbackReply`, não o placeholder.
 
 ### Fixed
 - Nenhuma.
 
 ### Removed
-- Nenhuma.
+- Agent: ramo de placeholder `Recebi sua mensagem.` no fluxo com LLM; validação de chave fica no `OpenAiChatLlmClient`.
 
 ### Technical notes
 - WAHA 4xx no envio mapeia para `502`; timeout/indisponibilidade para `503`.
 - Transporte MCP: Streamable HTTP em `/mcp` (stateless).
 - Testes novos: `FlowDay.Mcp.Tests` e `FlowDay.Agent.Tests` (só fakes).
-- Sem `Llm__ApiKey`, o Agent mantém o placeholder `Recebi sua mensagem.`
 
 ---
 

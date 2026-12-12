@@ -132,7 +132,10 @@ public sealed class LidEntry
     /// </summary>
     public void AddTurn(string role, string content, DateTimeOffset at)
     {
-        _turns.Add(new ConversationTurn(role, content, at));
-        LastActivityUtc = at;
+        lock (SyncRoot)
+        {
+            _turns.Add(new ConversationTurn(role, content, at));
+            LastActivityUtc = at;
+        }
     }
 }

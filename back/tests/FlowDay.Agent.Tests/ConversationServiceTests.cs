@@ -13,25 +13,26 @@ namespace FlowDay.Agent.Tests;
 public sealed class ConversationServiceTests
 {
     /// <summary>
-    /// Sem ApiKey usa placeholder, não chama a LLM e grava o histórico.
+    /// ApiKey ausente no client (LlmClientException) flui para o fallback.
     /// </summary>
     [Fact]
-    public async Task HandleAsync_WithoutApiKey_SendsPlaceholderAndSkipsLlm()
+    public async Task HandleAsync_MissingApiKeyFromClient_SendsFallback()
     {
-        var (service, cache, mcp, llm) = CreateSut(apiKey: "");
+        var (service, cache, mcp, llm) = CreateSut();
+        llm.ThrowOnCall = new LlmClientException("Llm:ApiKey is not configured.");
 
         await service.HandleAsync(
             new IncomingWhatsAppMessage("123@lid", "123@lid", "Oi", "msg-1"),
             CancellationToken.None);
 
-        Assert.Empty(llm.Calls);
-        Assert.Equal(("123@lid", "Recebi sua mensagem."), Assert.Single(mcp.SendCalls));
+        Assert.Single(llm.Calls);
+        Assert.Equal(
+            "Não consegui responder agora. Tenta de novo em instantes.",
+            Assert.Single(mcp.SendCalls).Text);
         var entry = cache.TryGet("123@lid");
         Assert.NotNull(entry);
         Assert.Equal(2, entry.Turns.Count);
-        Assert.Equal("user", entry.Turns[0].Role);
         Assert.Equal("assistant", entry.Turns[1].Role);
-        Assert.Equal("Recebi sua mensagem.", entry.Turns[1].Content);
     }
 
     /// <summary>
@@ -40,7 +41,8 @@ public sealed class ConversationServiceTests
     [Fact]
     public async Task HandleAsync_SendFailure_DoesNotStoreAssistantTurn()
     {
-        var (service, cache, mcp, _) = CreateSut(apiKey: "");
+        var (service, cache, mcp, llm) = CreateSut();
+        llm.ThrowOnCall = new LlmClientException("boom");
         mcp.SendResult = new(false, "down");
 
         await service.HandleAsync(
@@ -60,7 +62,7 @@ public sealed class ConversationServiceTests
     [Fact]
     public async Task HandleAsync_ListThenSend_StoresFinalSendText()
     {
-        var (service, cache, mcp, llm) = CreateSut(apiKey: "test-key");
+        var (service, cache, mcp, llm) = CreateSut();
         llm.Script =
         [
             new LlmCompletion(null, [new LlmToolCall("c1", "appointments_list", """{"start":"a","end":"b"}""")]),
@@ -87,7 +89,7 @@ public sealed class ConversationServiceTests
     [Fact]
     public async Task HandleAsync_TwoToolsInOneCompletion_RunInSequence()
     {
-        var (service, _, mcp, llm) = CreateSut(apiKey: "test-key");
+        var (service, _, mcp, llm) = CreateSut();
         llm.Script =
         [
             new LlmCompletion(null,
@@ -112,7 +114,7 @@ public sealed class ConversationServiceTests
     [Fact]
     public async Task HandleAsync_NoToolCallsThreeTimes_SendsFallback()
     {
-        var (service, _, mcp, llm) = CreateSut(apiKey: "test-key", toolRequiredAttempts: 3);
+        var (service, _, mcp, llm) = CreateSut(toolRequiredAttempts: 3);
         llm.Script =
         [
             new LlmCompletion("texto 1", []),
@@ -136,7 +138,7 @@ public sealed class ConversationServiceTests
     [Fact]
     public async Task HandleAsync_NoToolThenToolOnThirdAttempt_ExecutesTool()
     {
-        var (service, _, mcp, llm) = CreateSut(apiKey: "test-key", toolRequiredAttempts: 3);
+        var (service, _, mcp, llm) = CreateSut(toolRequiredAttempts: 3);
         llm.Script =
         [
             new LlmCompletion("texto 1", []),
@@ -158,7 +160,7 @@ public sealed class ConversationServiceTests
     [Fact]
     public async Task HandleAsync_MaxIterationsWithoutSend_SendsFallback()
     {
-        var (service, _, mcp, llm) = CreateSut(apiKey: "test-key", maxIterations: 3);
+        var (service, _, mcp, llm) = CreateSut(maxIterations: 3);
         llm.Script = Enumerable.Range(0, 3)
             .Select(i => new LlmCompletion(null, [new LlmToolCall($"c{i}", "appointments_list", """{"start":"a","end":"b"}""")]))
             .ToList();
@@ -181,7 +183,7 @@ public sealed class ConversationServiceTests
     [Fact]
     public async Task HandleAsync_LlmThrows_SendsFallback()
     {
-        var (service, _, mcp, llm) = CreateSut(apiKey: "test-key");
+        var (service, _, mcp, llm) = CreateSut();
         llm.ThrowOnCall = new LlmClientException("boom");
 
         await service.HandleAsync(
@@ -200,7 +202,7 @@ public sealed class ConversationServiceTests
     [Fact]
     public async Task HandleAsync_ToolError_ReturnsToModelThenSend()
     {
-        var (service, cache, mcp, llm) = CreateSut(apiKey: "test-key");
+        var (service, cache, mcp, llm) = CreateSut();
         llm.Script =
         [
             new LlmCompletion(null, [new LlmToolCall("c1", "appointments_create", """{"start":"x"}""")]),
@@ -227,7 +229,7 @@ public sealed class ConversationServiceTests
     [Fact]
     public async Task HandleAsync_ListToolsEmpty_SendsFallbackWithoutLlm()
     {
-        var (service, _, mcp, llm) = CreateSut(apiKey: "test-key");
+        var (service, _, mcp, llm) = CreateSut();
         mcp.ListToolsFails = true;
 
         await service.HandleAsync(
@@ -245,7 +247,6 @@ public sealed class ConversationServiceTests
         LidCache Cache,
         FakeMcpToolClient Mcp,
         FakeLlmClient Llm) CreateSut(
-        string apiKey,
         int maxIterations = 10,
         int toolRequiredAttempts = 3)
     {
@@ -261,7 +262,7 @@ public sealed class ConversationServiceTests
             Options.Create(new ConversationOptions()),
             Options.Create(new LlmOptions
             {
-                ApiKey = apiKey,
+                ApiKey = "test-key",
                 MaxIterations = maxIterations,
                 ToolRequiredAttempts = toolRequiredAttempts
             }),

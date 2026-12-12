@@ -24,7 +24,7 @@ MCP --HTTP--> Agenda.Api
 Agenda.Api --POST /api/sendText--> WAHA (quando send_message)
 ```
 
-O Agent não chama WAHA nem a Agenda.Api direto. Sem `Llm__ApiKey`, a resposta continua o placeholder via `send_message`. Com chave, a LLM vê todas as tools MCP (incluindo `send_message`) e deve encerrar o turno chamando `send_message`. Dedup de `MessageId` (TTL 10 min). Detalhes do loop: [decisions/0001-llm-loop.md](decisions/0001-llm-loop.md).
+O Agent não chama WAHA nem a Agenda.Api direto. A LLM vê todas as tools MCP (incluindo `send_message`) e deve encerrar o turno chamando `send_message`. Falha do client LLM (chave ausente, rede, 4xx/5xx) → `FallbackReply` via `send_message`. Dedup de `MessageId` (TTL 10 min). Detalhes do loop: [decisions/0001-llm-loop.md](decisions/0001-llm-loop.md).
 
 ## Fronteiras
 
