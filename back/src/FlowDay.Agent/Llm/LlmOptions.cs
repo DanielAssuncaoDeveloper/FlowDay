@@ -14,5 +14,7 @@ public sealed class LlmOptions
 
     public int ToolRequiredAttempts { get; set; } = 3;
 
+    public int ToolContentMaxChars { get; set; } = 8000;
+
     public int TimeoutSeconds { get; set; } = 30;
 }

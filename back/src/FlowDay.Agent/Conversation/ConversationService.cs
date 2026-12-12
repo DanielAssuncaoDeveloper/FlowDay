@@ -16,10 +16,6 @@ public sealed class ConversationService(
     IOptions<LlmOptions> llmOptions,
     ILogger<ConversationService> logger)
 {
-    private const int ToolContentMaxChars = 8000;
-    private const string ToolRequiredReminder =
-        "You must call a tool. When you are ready to reply to the user or ask for more information, call send_message as the last action.";
-
     private static readonly TimeZoneInfo SaoPauloZone = ResolveSaoPauloZone();
 
     /// <summary>
@@ -113,7 +109,7 @@ public sealed class ConversationService(
                     messages.Add(new LlmMessage("assistant", completion.Content));
                 }
 
-                messages.Add(new LlmMessage("user", ToolRequiredReminder));
+                messages.Add(new LlmMessage("user", BuildToolRequiredReminder()));
             }
 
             if (completion is null || completion.ToolCalls.Count == 0)
@@ -142,7 +138,9 @@ public sealed class ConversationService(
                     toolResult = await mcp.CallToolAsync(call.Name, call.ArgumentsJson, cancellationToken);
                 }
 
-                var content = TruncateToolContent(toolResult.Content ?? BuildToolContent(toolResult));
+                var content = TruncateToolContent(
+                    toolResult.Content ?? BuildToolContent(toolResult),
+                    llmOpts.ToolContentMaxChars);
                 messages.Add(new LlmMessage("tool", content, ToolCallId: call.Id));
 
                 if (string.Equals(call.Name, "send_message", StringComparison.Ordinal) && toolResult.Ok)
@@ -205,14 +203,19 @@ public sealed class ConversationService(
             send_message must be your last action. Use it to ask the user for more information or to return the final answer.
             """;
 
-    private static string TruncateToolContent(string content)
+    private static string BuildToolRequiredReminder()
+        => "You must call a tool. When you are ready to reply to the user or ask for more information, call send_message as the last action.";
+
+    private static string TruncateToolContent(string content, int maxChars)
     {
-        if (content.Length <= ToolContentMaxChars)
+        var limit = Math.Max(64, maxChars);
+        if (content.Length <= limit)
         {
             return content;
         }
 
-        return content[..(ToolContentMaxChars - "…[truncated]".Length)] + "…[truncated]";
+        const string marker = "…[truncated]";
+        return content[..(limit - marker.Length)] + marker;
     }
 
     private static string BuildToolContent(McpToolCallResult result)
