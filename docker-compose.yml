@@ -20,6 +20,9 @@ services:
       Waha__Session: ${WAHA_SESSION}
       AgendaApi__BaseUrl: ${AgendaApi__BaseUrl}
       Mcp__Url: ${Mcp__Url}
+      Llm__BaseUrl: ${Llm__BaseUrl}
+      Llm__ApiKey: ${Llm__ApiKey}
+      Llm__Model: ${Llm__Model}
     ports:
       - "127.0.0.1:${AGENDA_API_PORT}:8080"
       - "127.0.0.1:${MCP_PORT}:8081"

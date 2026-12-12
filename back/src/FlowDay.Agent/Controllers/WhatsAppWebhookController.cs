@@ -7,16 +7,15 @@ namespace FlowDay.Agent.Controllers;
 [ApiController]
 [Route("webhooks/whatsapp")]
 public sealed class WhatsAppWebhookController(
-    ConversationService conversations,
+    IServiceScopeFactory scopeFactory,
+    MessageIdDedup messageIdDedup,
     ILogger<WhatsAppWebhookController> logger) : ControllerBase
 {
     /// <summary>
-    /// Recebe eventos do WAHA. Sempre responde 200 para evitar retry storm.
+    /// Recebe eventos do WAHA. Responde 200 na hora e processa em background.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> Post(
-        [FromBody] WhatsAppWebhookPayload? payload,
-        CancellationToken cancellationToken)
+    public IActionResult Post([FromBody] WhatsAppWebhookPayload? payload)
     {
         try
         {
@@ -33,13 +32,35 @@ public sealed class WhatsAppWebhookController(
                 return Ok();
             }
 
-            await conversations.HandleAsync(message, cancellationToken);
+            if (!messageIdDedup.TryMark(message.MessageId))
+            {
+                logger.LogInformation(
+                    "Ignored duplicate WhatsApp message id for lid {Lid}.",
+                    message.Lid);
+                return Ok();
+            }
+
+            _ = ProcessInBackgroundAsync(message);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Unhandled error while processing WhatsApp webhook.");
+            logger.LogError(ex, "Unhandled error while accepting WhatsApp webhook.");
         }
 
         return Ok();
+    }
+
+    private async Task ProcessInBackgroundAsync(IncomingWhatsAppMessage message)
+    {
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var conversations = scope.ServiceProvider.GetRequiredService<ConversationService>();
+            await conversations.HandleAsync(message, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Unhandled error while processing WhatsApp message for lid {Lid}.", message.Lid);
+        }
     }
 }

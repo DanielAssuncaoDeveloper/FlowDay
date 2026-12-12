@@ -12,18 +12,19 @@ Descrever a arquitetura atual. Reflete o código, não o plano.
 |---|---|---|
 | API | `FlowDay.Agenda.Api` | HTTP de agenda (`/appointments`) e envio (`/messages` → WAHA) |
 | MCP | `FlowDay.Mcp` | Tools MCP em `/mcp` que proxyam a API |
-| Agente | `FlowDay.Agent` | Webhook WhatsApp, cache por `@lid`, envio via MCP |
+| Agente | `FlowDay.Agent` | Webhook WhatsApp, cache por `@lid`, loop LLM ↔ MCP, envio via tools |
 
-## Fluxo WhatsApp (esta etapa)
+## Fluxo WhatsApp
 
 ```
-WAHA --POST /webhooks/whatsapp--> Agent
-Agent --tools/call send_message--> MCP /mcp
-MCP --POST /messages--> Agenda.Api
-Agenda.Api --POST /api/sendText--> WAHA
+WAHA --POST /webhooks/whatsapp--> Agent (200 imediato + Task)
+Agent --chat/completions--> Gemini (OpenAI-compat), se Llm__ApiKey
+Agent --tools/call (appointments_*, send_message)--> MCP /mcp
+MCP --HTTP--> Agenda.Api
+Agenda.Api --POST /api/sendText--> WAHA (quando send_message)
 ```
 
-O Agent não chama WAHA nem a Agenda.Api direto para enviar. Nesta etapa não há LLM: a resposta é um placeholder fixo. `ILlmClient` existe só como extensão futura.
+O Agent não chama WAHA nem a Agenda.Api direto. Sem `Llm__ApiKey`, a resposta continua o placeholder via `send_message`. Com chave, a LLM vê todas as tools MCP (incluindo `send_message`) e deve encerrar o turno chamando `send_message`. Dedup de `MessageId` (TTL 10 min). Detalhes do loop: [decisions/0001-llm-loop.md](decisions/0001-llm-loop.md).
 
 ## Fronteiras
 
@@ -33,7 +34,7 @@ O Agent não chama WAHA nem a Agenda.Api direto para enviar. Nesta etapa não h�
 
 ## Organização interna
 
-- Código por capacidade (`Appointments/`, `Messages/`, `Tools/`, `Cache/`, …).
+- Código por capacidade (`Appointments/`, `Messages/`, `Tools/`, `Cache/`, `Llm/`, `Conversation/`, …).
 - Serviço coordena e aplica regra.
 - Repositório consulta e faz tracking.
 - Persistência via `CommitAsync` (agenda). `POST /messages` não usa banco.
@@ -44,19 +45,20 @@ O Agent não chama WAHA nem a Agenda.Api direto para enviar. Nesta etapa não h�
 - Código em inglês. `/// <summary>` em português.
 - Erro HTTP: `{ "error": "..." }`.
 - Tools MCP: resultado estruturado `{ ok, status?, data?, error? }`.
+- LLM: completions OpenAI-compat com `tools` / `tool_calls`.
 
 ## Persistência
 
 - Postgres + EF Core. Schema por migration. Connection string externa.
 - `SaveChanges` na unidade de trabalho.
 - Listagem com `AsNoTracking`. Filtro na query, nunca em memória.
-- Cache de conversa: memória local no Agent, TTL 10 minutos por `@lid`.
+- Cache de conversa: memória local no Agent, TTL 10 minutos por `@lid` (só turnos `user`/`assistant` enviados).
 
 ## Erros, segurança e logs
 
 - Validação e conflito = resultado explícito. Exceção = inesperado.
-- Sem detalhe interno na resposta. Segredo externo (`WAHA_*`, connection string).
-- Log sem token, API key nem corpo cru da mensagem.
+- Sem detalhe interno na resposta. Segredo externo (`WAHA_*`, `Llm__ApiKey`, connection string).
+- Log sem token, API key, prompt, argumentos de tool nem corpo cru da mensagem.
 
 ## Decisões
 

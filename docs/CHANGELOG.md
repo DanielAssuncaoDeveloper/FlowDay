@@ -8,9 +8,12 @@ Mudanças funcionais, técnicas e arquiteturais. Sem diário de commit.
 - API: `POST /messages` encaminha texto ao WAHA (`sendText`) e responde `202` no aceite.
 - MCP: tools `appointments_list`, `appointments_create` e `send_message` como proxy HTTP da Agenda.Api.
 - Agent: webhook `POST /webhooks/whatsapp`, cache por `@lid` (TTL 10 min) e envio da resposta placeholder via MCP `send_message`, sem LLM.
+- Agent: loop LLM Gemini (OpenAI-compat) com tools MCP (`MaxIterations` 10, tool obrigatória com até 3 tentativas) e `docs/decisions/0001-llm-loop.md`.
 
 ### Changed
 - Compose/env: `WAHA_BASE_URL`, `WAHA_SESSION`, `AgendaApi__BaseUrl` e `Mcp__Url` para ligar API, MCP e Agent no mesmo container.
+- Agent: webhook responde `200` e processa em background; dedup de `MessageId` (TTL 10 min).
+- Compose/env: `Llm__BaseUrl`, `Llm__ApiKey` e `Llm__Model` (chave só no `.env` local).
 
 ### Fixed
 - Nenhuma.
@@ -22,6 +25,7 @@ Mudanças funcionais, técnicas e arquiteturais. Sem diário de commit.
 - WAHA 4xx no envio mapeia para `502`; timeout/indisponibilidade para `503`.
 - Transporte MCP: Streamable HTTP em `/mcp` (stateless).
 - Testes novos: `FlowDay.Mcp.Tests` e `FlowDay.Agent.Tests` (só fakes).
+- Sem `Llm__ApiKey`, o Agent mantém o placeholder `Recebi sua mensagem.`
 
 ---
 
