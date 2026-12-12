@@ -61,9 +61,10 @@
 
 ## Debug local (Visual Studio)
 
-- Startup: projeto `docker-compose` (`back/docker-compose.dcproj`), perfil **Docker Compose**.
-- `DockerComposeBaseFilePath` aponta ao compose da raiz (`../docker-compose.yml`) — sem stack paralelo.
-- Segredos: `.env` na raiz. `docker-compose.override.yml` na raiz fica vazio (só para o VS).
+- O compose da raiz sobe a imagem única `back` (Api+Mcp+Agent). O VS **não** anexa debugger .NET nela.
+- Para breakpoints: perfil Compose **Docker Compose (debug .NET)** (sobe postgres/waha/front, sem `back`) e F5 nos projetos com perfil **http** (portas 5080/5081/5082). Vários projetos: Solution → Set Startup Projects → Multiple.
+- Alinhe senha/chave do `launchSettings.json` com o `.env` (defaults = `.env.example`). `Llm__ApiKey` pode ir no perfil do Agent ou no ambiente.
+- `docker-compose.override.yml` na raiz fica vazio (só para o tooling do VS).
 
 ## Comportamento do agente
 
