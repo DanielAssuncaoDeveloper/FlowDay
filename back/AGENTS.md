@@ -59,6 +59,13 @@
 - Consulte `docs/` antes de mudar. Atualize changelog, arquitetura e decisões no mesmo PR.
 - Não invente comportamento. Não documente o óbvio. Não apague histórico do changelog.
 
+## Debug local (Visual Studio)
+
+- Startup: projeto `docker-compose` (`back/docker-compose.dcproj`), perfil **Docker Compose**.
+- Compose da raiz: um serviço/imagem por app (`flowday.agenda.api`, `flowday.mcp`, `flowday.agent`) + front/waha/postgres.
+- F5 usa `StartDebugging` nos três .NET; breakpoints funcionam no container.
+- Segredos: `.env` na raiz (`DockerComposeEnvFilePath`).
+
 ## Comportamento do agente
 
 - Antes: leia a estrutura, reaproveite o padrão, veja impacto e conflitos.

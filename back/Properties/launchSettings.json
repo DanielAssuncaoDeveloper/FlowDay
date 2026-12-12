@@ -1,0 +1,16 @@
+{
+  "profiles": {
+    "Docker Compose": {
+      "commandName": "DockerCompose",
+      "commandVersion": "1.0",
+      "serviceActions": {
+        "flowday.agenda.api": "StartDebugging",
+        "flowday.mcp": "StartDebugging",
+        "flowday.agent": "StartDebugging",
+        "front": "StartWithoutDebugging",
+        "waha": "StartWithoutDebugging",
+        "postgres": "StartWithoutDebugging"
+      }
+    }
+  }
+}
