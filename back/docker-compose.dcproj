@@ -4,12 +4,17 @@
     <ProjectVersion>2.1</ProjectVersion>
     <DockerTargetOS>Linux</DockerTargetOS>
     <ProjectGuid>a3c8e2f1-4b5d-6e7f-8091-a2b3c4d5e6f7</ProjectGuid>
-    <DockerComposeBaseFilePath>docker-compose</DockerComposeBaseFilePath>
-    <DockerComposeEnvFilePath>.env</DockerComposeEnvFilePath>
+    <!-- Same root compose as CLI: ../docker-compose.yml (no parallel stack). -->
+    <DockerComposeBaseFilePath>..\docker-compose</DockerComposeBaseFilePath>
+    <DockerComposeEnvFilePath>../.env</DockerComposeEnvFilePath>
     <DependencyAwareStart>true</DependencyAwareStart>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="docker-compose.yml" />
+    <None Include="..\docker-compose.yml" />
+    <None Include="..\docker-compose.override.yml">
+      <DependentUpon>..\docker-compose.yml</DependentUpon>
+    </None>
     <None Include="Properties\launchSettings.json" />
   </ItemGroup>
 </Project>
+

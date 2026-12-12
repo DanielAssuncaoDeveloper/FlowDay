@@ -61,9 +61,9 @@
 
 ## Debug local (Visual Studio)
 
-- Startup: projeto `docker-compose` (`../docker-compose.dcproj`), perfil **Docker Compose**.
-- Sobe o compose da raiz do repo (`docker-compose.yml`: front, back, waha, postgres). Sem stack paralelo.
-- Segredos: `.env` na raiz (`DockerComposeEnvFilePath`).
+- Startup: projeto `docker-compose` (`back/docker-compose.dcproj`), perfil **Docker Compose**.
+- `DockerComposeBaseFilePath` aponta ao compose da raiz (`../docker-compose.yml`) — sem stack paralelo.
+- Segredos: `.env` na raiz. `docker-compose.override.yml` na raiz fica vazio (só para o VS).
 
 ## Comportamento do agente
 

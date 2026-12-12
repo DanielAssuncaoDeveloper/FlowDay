@@ -1,0 +1,3 @@
+# Visual Studio expects docker-compose.override.yml next to the base file.
+# Intentionally empty so CLI `docker compose up` and VS F5 share the same stack.
+services: {}
